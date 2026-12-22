@@ -1,4 +1,5 @@
 "use client";
+import { StarButton } from "@/components/star-button";
 import { useState, useEffect, useRef } from "react";
 import { create } from "zustand";
 
@@ -218,6 +219,7 @@ export default function Notebook() {
             {offline ? <WifiOff /> : <HardDrive />}
             <span>{offline ? "Offline" : "On this device"}</span>
           </span>
+          <StarButton />
           <button
             aria-label="Switch theme"
             onClick={() =>

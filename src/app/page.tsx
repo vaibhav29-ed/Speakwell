@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StarButton } from "@/components/star-button";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -43,11 +44,14 @@ export default function Home() {
         <a href="#how">How it works</a>
         <a href="#privacy">Privacy</a>
         <a href="#faq">FAQ</a>
-        <Button asChild>
-          <Link prefetch={false} href="/app">
-            Open app <ArrowUpRight />
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <StarButton />
+          <Button asChild>
+            <Link prefetch={false} href="/app">
+              Open app <ArrowUpRight />
+            </Link>
+          </Button>
+        </div>
       </nav>
       <div className="hero">
         <h1>

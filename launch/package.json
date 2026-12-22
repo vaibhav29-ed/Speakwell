@@ -1,0 +1,25 @@
+{
+  "name": "speakwell-launch",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio index.tsx",
+    "render": "remotion render index.tsx Speakwell Speakwell.mp4",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "remotion": "4.0.551",
+    "@remotion/cli": "4.0.551",
+    "@remotion/player": "4.0.551",
+    "@remotion/transitions": "4.0.551",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "lucide-react": "0.555.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "playwright": "^1.60.0",
+    "esbuild": "^0.27.0"
+  }
+}
