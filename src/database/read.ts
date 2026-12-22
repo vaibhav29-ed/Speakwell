@@ -1,0 +1,45 @@
+import { db } from "./db";
+import { startOfWeek, addWeeks } from "date-fns";
+export async function readView(
+  page: string,
+  id: string | undefined,
+  week: number,
+) {
+  return db.transaction(
+    "r",
+    db.memos,
+    db.projects,
+    db.extractedItems,
+    async () => {
+      const projects = await db.projects.orderBy("name").toArray();
+      const start = startOfWeek(week, { weekStartsOn: 1 });
+      const ordered = db.memos.orderBy("createdAt").reverse();
+      const ms = await (
+        !page
+          ? ordered.limit(3)
+          : page === "memos"
+            ? db.memos.where("id").equals(id || "")
+            : page === "projects"
+              ? db.memos.where("projectId").equals(id || "")
+              : page === "digest"
+                ? db.memos
+                    .where("createdAt")
+                    .between(+start, +addWeeks(start, 1))
+                : ordered
+      ).toArray();
+      if (page === "projects") ms.sort((a, b) => b.createdAt - a.createdAt);
+      const all = (
+        await (
+          page === "todos"
+            ? db.extractedItems.where("type").equals("To-do")
+            : ["search", "timeline", "calendar"].includes(page)
+              ? db.extractedItems.toCollection()
+              : db.extractedItems.where("memoId").anyOf(ms.map((m) => m.id))
+        ).toArray()
+      )
+        .filter((i) => !i.hidden)
+        .sort((a, b) => a.sourceStart - b.sourceStart);
+      return { ms, all, projects };
+    },
+  );
+}

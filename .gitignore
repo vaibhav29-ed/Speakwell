@@ -1,0 +1,9 @@
+node_modules
+.next
+public/sw.js*
+public/model-worker.js
+public/workbox-*
+test-results
+*.tsbuildinfo
+public/ort-*
+

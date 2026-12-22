@@ -1,0 +1,49 @@
+{
+  "name": "speakwell",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/worker.mjs && next dev --webpack",
+    "build": "node scripts/worker.mjs && next build --webpack && node scripts/cache.mjs",
+    "start": "next start",
+    "check": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "e2e": "playwright test tests/e2e",
+    "format": "prettier --write src tests"
+  },
+  "dependencies": {
+    "next": "^16.2.10",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "dexie": "^4.2.0",
+    "dexie-react-hooks": "^4.2.0",
+    "compromise": "^14.14.4",
+    "date-fns": "^4.1.0",
+    "fuse.js": "^7.1.0",
+    "zustand": "^5.0.8",
+    "motion": "^12.23.0",
+    "lucide-react": "0.555.0",
+    "@huggingface/transformers": "^3.8.1",
+    "geist": "^1.4.2",
+    "zod": "^4.1.0",
+    "class-variance-authority": "^0.7.1",
+    "@radix-ui/react-slot": "^1.2.3"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "vitest": "^4",
+    "@playwright/test": "^1.56",
+    "eslint": "^9",
+    "eslint-config-next": "^16.2.10",
+    "prettier": "^3.6",
+    "tailwindcss": "^4",
+    "@tailwindcss/postcss": "^4",
+    "workbox-build": "^7.3.0",
+    "esbuild": "^0.25.10",
+    "sharp": "^0.34.3",
+    "fake-indexeddb": "^6.2.2"
+  }
+}

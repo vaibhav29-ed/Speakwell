@@ -1,0 +1,608 @@
+:root {
+  --surface: var(--paper);
+  --accent: var(--ink);
+  --focus: #5279c9;
+  --unit: 4px;
+  --gutter: clamp(18px, 4vw, 56px);
+  --radius: 9px;
+  --shadow: 0 2px 6px #18182010;
+  --ui: 14px;
+  --copy: 16px;
+  --heading: clamp(29px, 3vw, 36px);
+  --medium: 520;
+  --leading: 1.65;
+  --quick: 125ms;
+  --reveal: 210ms;
+  --ease: cubic-bezier(0.22, 0.7, 0.23, 1);
+}
+.dark {
+  --surface: var(--paper);
+  --accent: var(--ink);
+  --focus: #a2baff;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+button,
+a,
+summary,
+select,
+input[type="checkbox"] {
+  touch-action: manipulation;
+}
+.shell {
+  font-size: var(--ui);
+  transition:
+    background-color var(--reveal),
+    color var(--reveal);
+}
+.shell :where(button, select, input, textarea) {
+  transition:
+    background-color var(--quick),
+    border-color var(--quick),
+    color var(--quick),
+    transform var(--quick);
+}
+.shell button {
+  font-weight: var(--medium);
+  min-height: 40px;
+  padding: 9px 13px;
+  border-radius: var(--radius);
+}
+.shell button:not(:disabled):active {
+  transform: scale(0.97);
+}
+.shell button:disabled {
+  cursor: default;
+}
+.shell button:hover:not(.primary) {
+  background: var(--fog);
+  color: var(--ink);
+}
+.shell svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.7;
+}
+.shell strong {
+  gap: 9px;
+  font-size: 20px;
+  letter-spacing: -0.055em;
+}
+.shell strong svg {
+  width: 27px;
+  height: 27px;
+  stroke-width: 2.55;
+}
+.shell aside,
+.drawer {
+  display: flex;
+  flex-direction: column;
+  width: 244px;
+  padding: 0 16px 22px;
+  gap: 3px;
+  background: var(--fog);
+  border-right: 1px solid var(--rule);
+  height: 100dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.shell aside {
+  transition: width 240ms var(--ease);
+}
+.shell aside strong,
+.drawer > .row {
+  height: 76px;
+  flex: none;
+  margin: 0 10px 18px;
+  white-space: nowrap;
+}
+.shell :is(aside, .drawer) > button {
+  position: relative;
+  flex: none;
+  gap: 13px;
+  color: var(--muted);
+  margin: 0;
+  white-space: nowrap;
+  transition:
+    background var(--quick),
+    color var(--quick);
+}
+.shell :is(aside, .drawer) > button:hover {
+  background: var(--rule);
+}
+.shell :is(aside, .drawer) > button.selected {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow:
+    var(--shadow),
+    0 0 0 1px var(--rule);
+}
+.shell :is(aside, .drawer) > button.preferences {
+  margin-top: auto;
+}
+.shell.compact aside {
+  width: 76px;
+}
+.shell.compact aside strong {
+  display: flex;
+  font-size: 0;
+}
+.shell.compact aside button span {
+  display: none;
+}
+.shell header {
+  padding: 0 28px;
+  height: 72px;
+  font-size: 13px;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--rule);
+}
+.shell header button {
+  padding: 10px;
+}
+.device {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
+.device svg {
+  width: 15px;
+}
+.mobile {
+  display: none;
+}
+dialog {
+  color: var(--ink);
+  background: var(--fog);
+  max-height: none;
+  margin: 0;
+  max-width: 90vw;
+}
+dialog::backdrop {
+  background: #08080c55;
+}
+.drawer {
+  width: min(300px, 88vw);
+}
+.drawer > .row {
+  justify-content: space-between;
+}
+dialog[open] {
+  animation: slide var(--reveal) var(--ease);
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.shell article {
+  margin: clamp(32px, 6vh, 72px) auto 0;
+  width: min(780px, 100% - 2 * var(--gutter));
+  animation: appear var(--reveal) var(--ease);
+  padding-bottom: 96px;
+}
+@keyframes appear {
+  from {
+    opacity: 0.35;
+    transform: translateY(5px);
+  }
+}
+.shell h1 {
+  font-size: var(--heading);
+  font-weight: 580;
+  letter-spacing: -0.055em;
+  line-height: 1.15;
+  margin: 0 0 24px;
+  text-wrap: pretty;
+}
+.shell h2 {
+  font-size: 20px;
+  letter-spacing: -0.035em;
+  margin: 32px 0 16px;
+}
+.shell h3 {
+  font-size: 19px;
+  letter-spacing: -0.025em;
+}
+.shell small,
+.shell label,
+.shell summary,
+.headline span {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.shell p {
+  line-height: var(--leading);
+  font-size: 15px;
+  max-width: 74ch;
+}
+.shell .row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.headline,
+.recent {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.headline h1 {
+  margin: 0;
+}
+.shell .capture {
+  border: none;
+  border-radius: 0;
+  padding: 44px 0 30px;
+  margin: 14px 0 30px;
+  border-bottom: 1px solid var(--rule);
+  min-height: 284px;
+}
+.micLine,
+.methods,
+.signal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.micLine {
+  gap: 26px;
+}
+.signal {
+  flex: 1;
+  max-width: 222px;
+  justify-content: space-between;
+  height: 88px;
+  mask-image: linear-gradient(90deg, transparent, #000);
+}
+.signal:last-child {
+  transform: scaleX(-1);
+}
+.signal i {
+  width: 2px;
+  border-radius: 4px;
+  background: var(--ink);
+  opacity: 0.62;
+}
+.capture button.record {
+  height: 88px;
+  width: 88px;
+  border-radius: 50%;
+  padding: 0;
+  justify-content: center;
+  box-shadow:
+    0 0 0 7px var(--paper),
+    0 0 0 8px var(--rule),
+    0 8px 18px #18182018;
+  margin: 0;
+}
+.record svg {
+  width: 34px;
+  height: 34px;
+}
+.capture button.record:hover {
+  transform: scale(1.055);
+}
+.capture button.recordLabel {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+  margin: 16px 0;
+}
+.capture button.recordLabel:hover {
+  background: none;
+}
+.methods {
+  gap: 10px;
+}
+.methods button,
+.shell article form:not(.document) button:not(.primary) {
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow);
+}
+.capture .mode {
+  font-size: 12px;
+  margin: 16px auto 0;
+}
+.capture canvas {
+  margin: 20px auto;
+}
+.capture b {
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.capture textarea {
+  min-height: 160px;
+  text-align: left;
+}
+.capture .working {
+  margin: 56px auto 10px;
+}
+.working:before {
+  content: "";
+  display: inline-block;
+  border: 2px solid var(--rule);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+  margin-right: 8px;
+  animation: turn 1s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.recent h2 {
+  margin: 0;
+}
+.recent button,
+.shell .entry button,
+.shell article > button:first-child {
+  color: var(--muted);
+  font-size: 13px;
+}
+.shell .empty {
+  border: none;
+  padding: 34px 0;
+  text-align: center;
+  background: var(--fog);
+  border-radius: 12px;
+  margin: 16px auto;
+}
+.empty svg {
+  margin: auto;
+  color: var(--muted);
+  width: 28px;
+  height: 28px;
+}
+.shell .empty p {
+  margin: 9px auto 0;
+}
+.shell .entry {
+  padding: 17px 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 130px;
+  animation: appear 180ms var(--ease);
+}
+.shell .entry button {
+  min-height: 34px;
+  padding: 6px 9px;
+}
+.shell .entry h3 button {
+  font-size: 18px;
+  font-weight: 570;
+  letter-spacing: -0.035em;
+  padding: 6px 0;
+  color: var(--ink);
+  text-align: left;
+}
+.shell .entry h3 button:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.shell .entry p {
+  margin: 2px 0 8px;
+}
+.shell .entry details {
+  padding: 4px 0;
+  border: 0;
+}
+.shell .entry .row:first-child {
+  font-size: 16px;
+  flex-wrap: nowrap;
+}
+.task.done .row:first-child {
+  color: var(--muted);
+}
+.task :checked {
+  animation: appear 160ms;
+}
+.shell input:not([type="checkbox"]),
+.shell textarea,
+.shell select {
+  min-height: 42px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  font-size: var(--ui);
+  line-height: 1.45;
+}
+.shell :is(select, input, textarea):hover {
+  border-color: var(--muted);
+}
+.shell :is(select, input, textarea):focus-visible {
+  outline-width: 2px;
+  outline-offset: 1px;
+}
+.shell input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+  flex: none;
+}
+.shell input[type="color"] {
+  padding: 4px;
+  min-width: 70px;
+}
+.shell .document {
+  padding: 24px 0;
+}
+.document > small {
+  display: block;
+  margin: 12px 0;
+}
+.document fieldset {
+  min-width: 0;
+}
+.document .row label {
+  flex: 1 1 150px;
+}
+.document .row select {
+  width: 100%;
+}
+.shell .document textarea {
+  font-size: 17px;
+  line-height: 1.8;
+  min-height: 190px;
+  field-sizing: content;
+  max-height: 52vh;
+}
+.shell audio {
+  margin: 10px auto 16px;
+}
+.shell progress {
+  accent-color: var(--ink);
+  height: 7px;
+  max-width: 40%;
+}
+.shell .calendar {
+  margin-top: 18px;
+}
+.shell .calendar button {
+  min-height: 52px;
+  padding: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.shell .calendar .selected {
+  outline: 1px solid var(--muted);
+  outline-offset: -1px;
+}
+.shell .toast {
+  border-radius: 12px;
+  bottom: 30px;
+  box-shadow: var(--shadow);
+  animation: appear var(--reveal) var(--ease);
+  translate: -50% 0;
+  transform: none;
+}
+.shell article[data-page="settings"] h2 {
+  margin-top: 0;
+}
+.shell article[data-page="settings"] label {
+  margin: 18px 0;
+}
+.shell article[data-page="settings"] section {
+  padding: 26px 0;
+}
+.shell article[data-page="settings"] small {
+  display: block;
+}
+.shell article[data-page="settings"] section > button {
+  border: 1px solid var(--rule);
+  margin: 5px 6px 5px 0;
+}
+.shell .skeleton {
+  margin: 20px auto;
+  animation: appear 200ms;
+}
+details[open] > *:not(summary) {
+  animation: appear 170ms var(--ease);
+}
+@media (max-width: 960px) {
+  .shell aside {
+    display: none;
+  }
+  .shell .desktop {
+    display: none;
+  }
+  .mobile {
+    display: flex;
+  }
+  .shell header {
+    height: 60px;
+    padding: 0 12px;
+    gap: 6px;
+  }
+  .shell .device span {
+    display: none;
+  }
+  .shell header button.desktop {
+    display: none;
+  }
+  .shell article {
+    margin-top: 28px;
+  }
+}
+@media (max-width: 600px) {
+  .shell {
+    --ui: 14px;
+  }
+  .shell header strong {
+    font-size: 18px;
+  }
+  .shell article {
+    padding-bottom: 56px;
+  }
+  .shell .capture {
+    padding-top: 28px;
+    margin-bottom: 24px;
+  }
+  .micLine {
+    gap: 18px;
+  }
+  .signal i:nth-child(even) {
+    display: none;
+  }
+  .signal i {
+    width: 1.5px;
+  }
+  .methods {
+    gap: 7px;
+  }
+  .methods button {
+    font-size: 13px;
+    padding: 9px 11px;
+  }
+  .shell article button,
+  .shell .entry button {
+    min-height: 44px;
+  }
+  .shell .calendar button {
+    font-size: 13px;
+    gap: 0;
+  }
+  .shell :is(input:not([type="checkbox"]), textarea, select) {
+    font-size: 16px;
+  }
+  .headline span {
+    font-size: 12px;
+  }
+  .shell .document .row label {
+    flex-basis: 100%;
+  }
+  .shell article > .row {
+    gap: 6px;
+  }
+  .shell .entry .row {
+    gap: 6px;
+  }
+  .shell .toast {
+    bottom: 14px;
+  }
+  .shell .calendar {
+    gap: 1px;
+  }
+  .shell article[data-page="settings"] button {
+    width: 100%;
+    justify-content: center;
+  }
+  .shell .row label {
+    margin: 2px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after,
+  *::before {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

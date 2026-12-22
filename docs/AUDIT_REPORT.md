@@ -1,0 +1,13 @@
+# Initial audit
+Next 16.5.3 optional catch-all with History API, transient Zustand, Dexie v2, local NLP and Workbox. Source inventory covered app, UI, database, engines, worker, scripts, configuration and tests. No Git metadata was present. Reference access failed through Playwright, web and command line. See the parity matrix for scope.
+
+Production baseline from scripts/review.cjs before used an empty isolated profile. The text edit made immediately before navigating away vanished because the form stored changes only at submit. The detail form remounted on updatedAt, which would also disrupt autosave. Project edits and deletions were missing. Sidebar overflow hid mobile controls. Capture read the whole database, and every list prepared Fuse fields. Compromise entered the main bundle via the shared analysis module. Permission requests and recorder stop lacked a synchronous guard. The current local worker already checked job IDs, result quality, timeouts and fallback. The reported model hallucination has not been reproduced with weights. No personal data was inspected or deleted.
+## Corrections and file map
+
+- src/components/Capture.tsx and Detail.tsx handle draft writes, recording sessions, permission cancellation, timing, playback, inline item editing and editor autosave. src/database/db.ts, read.ts, save.ts and transfer.ts implement migration, scoped reads, relationship integrity and safer import.
+- src/workers/model.js and src/engines/decode.ts, inference.ts and quality.ts handle bounded generation, token progress, isolated providers and validation. See TRANSCRIPTION_DEBUG_REPORT.md.
+- src/components/Notebook.tsx, Projects.tsx, Views.tsx and Preferences.tsx implement navigation, project lifecycle, task controls and date views. src/engines/rules.ts and search.ts cover conversational extraction, exact spans and indexing.
+- src/app/layout.tsx, page.tsx, notebook.css and error.tsx cover style loading, landing navigation, feedback and recovery. The original waveform identity and light/dark palette remain.
+- scripts/cache.mjs now aligns the precache with the encoded Next route bundle. scripts/probe.mjs, review.cjs and restart.cjs, Playwright and Vitest configuration, and tests provide reproducible verification.
+
+A browser test revealed that the controlled checkbox appeared unchecked until asynchronous Dexie refresh. The UI now shows pending completion immediately, disables repeat input and rolls back an unsuccessful write. Mobile review also caught a redundant desktop toggle, now hidden. See TEST_REPORT.md, PERFORMANCE_REPORT.md and OVERHAUL_PLAN.md for evidence and unresolved work.

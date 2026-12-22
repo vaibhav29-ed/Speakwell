@@ -1,0 +1,21 @@
+# Local speech diagnostics
+
+The default for a new profile is multilingual Whisper Base, English, WASM Q8. Existing model and language choices survive upgrades. To evaluate Base on a previous installation choose **Settings → Whisper model → base**. Hindi / Hinglish uses Whisper's Hindi prompt. It cannot enforce a particular spelling or transliteration. English-dominant mixed speech can also use en-IN. Neither local execution path contacts a speech API. Only the separate, opt-in Live speech setting uses the browser recognition provider.
+
+## Failure boundaries
+
+Capture commits the recording before analysis. The browser decodes compressed audio directly to the 16 kHz context rate. For diagnostics, the original rate is parsed for standard WAV, Opus (48 kHz decode rate) and common MP4 audio headers. Unknown source rates are logged as null. Developer console debug output contains numeric signal statistics, never sample arrays or transcripts. The 200 ms minimum, energy, zero-crossing, script and repetition thresholds are heuristics. They can miss hallucinations and can reject genuine repetition or noisy speech. Review transcripts against the recording.
+
+One job owns a memo via Web Locks when available, with a per-tab guard. Abort discards late native decode results and terminates inference workers. Model loading has a 180 s deadline. An inference watchdog allows 60 seconds without new progress on GPU and 150 seconds on WASM. A separate recording-length deadline is capped at 30 minutes. A GPU error, timeout or invalid final result starts an isolated local WASM worker using retained PCM. A rejected final transcript leaves the memo in failed status. Retry keeps the original recording, editable text and existing items until a validated result commits. Earlier original transcripts remain available, including corrupt historical ones. No automatic data cleanup is performed.
+
+## Runtime audit
+
+The installed @huggingface/transformers 3.8.1 source in src/pipelines.js (_call_whisper) passes generation settings to model.generate and merges chunk strides through tokenizer._decode_asr. src/models.js handles the multilingual prompt, task, timestamp mode, max_new_tokens and no_repeat_ngram_size. Greedy decoding uses do_sample false and num_beams 1. src/utils/dtypes.js maps Q8 to _quantized model files. Runtime package onnxruntime-web is 1.22.0-dev.20250409-89f8206ba4. GPU FP32 uses separate files and needs more memory. Cache checks detect obvious truncation, not arbitrary content corruption. Use Remove models and download again if a model fails to load consistently.
+
+## Repeatable provider comparison
+
+Run npm run build, then node scripts/probe.mjs with a Playwright Chromium installation. CHROMIUM_PATH can override its executable. The probe checks a stereo 48 kHz tone, silence, empty and corrupt input. With no files it probes model loading using the tone. This is a signal test only. For actual speech supply local recordings with known reference transcripts.
+
+    node scripts/probe.mjs en=english.wav hi=hindi.wav hi=hinglish.wav
+
+The probe sends identical PCM copies to independent Tiny and Base workers and reports provider stage and validation outcome. Each configuration runs three times in a fresh browser profile shared by that probe. Set SPEAKWELL_RUNS to change the repetition count. A UTF-8 reference beside each clip (for example english.wav.txt) enables normalized word error rate reporting. A validated result only means the output passed the quality checks. Inspect word error rates and compare against human-reviewed transcripts before accepting accuracy. The probe does not print speech. Set SPEAKWELL_MODELS to a directory containing whisper-tiny and whisper-base subdirectories mirroring each Hugging Face model tree, including configuration, tokenizer and onnx directories. This intercepts weight requests in the probe only. Without this variable a fresh browser needs model host access. A failed provider sets a nonzero exit status. npm test covers the validation rules, timeouts, simulated provider failure and IndexedDB preservation. Browser tests run on port 3579. Do not run npm run check concurrently with Next build because Next regenerates .next/types.
