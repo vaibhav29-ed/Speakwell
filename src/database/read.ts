@@ -19,7 +19,7 @@ export async function readView(
           ? ordered.limit(3)
           : page === "memos"
             ? db.memos.where("id").equals(id || "")
-            : page === "projects"
+            : page === "projects" && id
               ? db.memos.where("projectId").equals(id || "")
               : page === "digest"
                 ? db.memos
@@ -32,13 +32,27 @@ export async function readView(
         await (
           page === "todos"
             ? db.extractedItems.where("type").equals("To-do")
-            : ["search", "timeline", "calendar"].includes(page)
+            : ["timeline", "calendar"].includes(page)
               ? db.extractedItems.toCollection()
               : db.extractedItems.where("memoId").anyOf(ms.map((m) => m.id))
         ).toArray()
       )
         .filter((i) => !i.hidden)
         .sort((a, b) => a.sourceStart - b.sourceStart);
+      if (page === "digest") {
+        const done = await db.extractedItems
+          .where("completedAt")
+          .between(+start, +addWeeks(start, 1))
+          .filter((i) => i.completed && !i.hidden && i.type === "To-do")
+          .toArray();
+        const seen = new Set(ms.map((m) => m.id));
+        const missing = done.filter((i) => !seen.has(i.memoId));
+        const sources = await db.memos.bulkGet([
+          ...new Set(missing.map((i) => i.memoId)),
+        ]);
+        for (const m of sources) if (m) ms.push(m);
+        all.push(...missing);
+      }
       return { ms, all, projects };
     },
   );

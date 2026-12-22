@@ -48,13 +48,16 @@ const project = z.object({
 });
 const settings = z.object({
   id,
-  theme: z.enum(["light", "dark"]),
+  theme: z.enum(["light", "dark", "system"]),
   language: str,
   transcriptionMode: z.enum(["local", "live", "manual"]),
   webgpu: z.boolean().optional(),
-  modelPreference: z.enum(["tiny", "base"]),
+  modelPreference: z.enum(["tiny", "base", "small"]),
   privacyPreferences: z.boolean(),
   noise: z.boolean(),
+  retentionDays: z
+    .union([z.literal(0), z.literal(30), z.literal(90)])
+    .optional(),
 });
 const audio = z.object({
   id,
@@ -66,7 +69,7 @@ const audio = z.object({
   data: z.base64(),
 });
 export const backup = z.object({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   memos: memo.array(),
   projects: project.array(),
   items: item.array(),

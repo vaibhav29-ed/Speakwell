@@ -40,7 +40,8 @@ export function attempt({ job, pcm, p, signal, show }: Job, device: Device) {
     }
     const idleMs = device === "webgpu" ? 60000 : 150000;
     let timer = setTimeout(timeout, 180000);
-    let lastProgress = "";
+    let lastProgress = "",
+      lastDownload = "";
     function heartbeat(detail: string) {
       if (!started || detail === lastProgress) return;
       lastProgress = detail;
@@ -56,7 +57,12 @@ export function attempt({ job, pcm, p, signal, show }: Job, device: Device) {
       if (settled || m?.job !== job || signal.aborted) return;
       switch (m.kind) {
         case "loading":
-          if (!started) show("Loading model · " + m.detail);
+          if (!started && m.detail !== lastDownload) {
+            lastDownload = m.detail;
+            clearTimeout(timer);
+            timer = setTimeout(timeout, 180000);
+            show("Loading model · " + m.detail);
+          }
           break;
         case "transcribing":
           if (!started && pcm) {

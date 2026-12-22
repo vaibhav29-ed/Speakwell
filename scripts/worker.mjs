@@ -15,6 +15,7 @@ await build({
             "@huggingface/transformers",
             "node_modules/@huggingface/transformers/dist/transformers.min.js",
           ],
+          ["../engines/pcm", "src/engines/pcm.ts"],
           ["../engines/quality", "src/engines/quality.ts"],
         ]);
         builder.onResolve({ filter: /.*/ }, ({ path }) =>

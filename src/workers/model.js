@@ -1,3 +1,4 @@
+import { condition, findSpeech } from "../engines/pcm";
 import { pipeline, env } from "@huggingface/transformers";
 import {
   inspectPCM,
@@ -22,11 +23,12 @@ async function checkCache(model, dtype) {
       !path.includes("/onnx-community/whisper-" + model + "/resolve/main/onnx/")
     )
       continue;
+    const file = path.split("/").pop();
     if (
-      !["encoder_model", "decoder_model_merged"].some((name) =>
-        path.endsWith(
-          "/" + name + (dtype === "q8" ? "_quantized" : "") + ".onnx",
-        ),
+      !Object.entries(dtype).some(
+        ([key, format]) =>
+          file ===
+          key + { q8: "_quantized", q4: "_q4", fp32: "" }[format] + ".onnx",
       )
     )
       continue;
@@ -36,7 +38,7 @@ async function checkCache(model, dtype) {
     const actual = (await response.blob()).size;
     if (
       !response.ok ||
-      actual < 1000000 ||
+      actual < (file.startsWith("decoder") ? 25000000 : 9000000) ||
       (declared &&
         !response.headers.has("content-encoding") &&
         actual !== declared)
@@ -53,13 +55,43 @@ self.onmessage = async ({ data: { job, pcm, model, language, device } }) => {
   const send = (kind, detail) => self.postMessage({ job, kind, detail });
   try {
     if (pcm !== null) checkSignal(inspectPCM(pcm));
-    const sections = pcm === null ? [] : regions(pcm);
-    if (!["tiny", "base"].includes(model))
+    const sections =
+      pcm === null
+        ? []
+        : regions(pcm).flatMap((part) => {
+            condition(part);
+            const chunks = findSpeech(part);
+            if (!chunks.length) return [part];
+            return chunks.map(({ start, end }, idx) =>
+              part.subarray(
+                idx
+                  ? Math.max(
+                      start,
+                      Math.floor((chunks[idx - 1].end + start) / 2),
+                    )
+                  : start,
+                idx + 1 < chunks.length
+                  ? Math.min(end, Math.floor((end + chunks[idx + 1].start) / 2))
+                  : end,
+              ),
+            );
+          });
+    if (!["tiny", "base", "small"].includes(model))
       throw Error("Unsupported Whisper model");
-    if (device === "webgpu" && !(await navigator.gpu?.requestAdapter()))
-      throw Error("No WebGPU adapter");
-    const dtype = device === "webgpu" ? "fp32" : "q8";
-    send("loading", device + " " + dtype);
+    if (device === "webgpu") {
+      const adapter = await navigator.gpu?.requestAdapter();
+      if (
+        !adapter ||
+        adapter.isFallbackAdapter ||
+        adapter.info?.isFallbackAdapter
+      )
+        throw Error("No hardware WebGPU adapter");
+    }
+    const dtype =
+      device === "webgpu"
+        ? { encoder_model: "fp32", decoder_model_merged: "q4" }
+        : { encoder_model: "q8", decoder_model_merged: "q8" };
+    send("loading", device + " " + Object.values(dtype).join("/"));
     await checkCache(model, dtype);
     const pipe = await pipeline(
       "automatic-speech-recognition",
@@ -105,7 +137,10 @@ self.onmessage = async ({ data: { job, pcm, model, language, device } }) => {
     for (const section of sections) {
       const seconds = section.length / rate;
       signalDuration += seconds;
-      const maxTokens = Math.min(384, Math.ceil(20 + seconds * 16));
+      const maxTokens = Math.min(
+        440,
+        Math.ceil(24 + seconds * (language === "hi" ? 24 : 16)),
+      );
       let steps = -1;
 
       const streamer = {
@@ -118,24 +153,40 @@ self.onmessage = async ({ data: { job, pcm, model, language, device } }) => {
           if (steps >= maxTokens)
             throw Error("Whisper reached the generation limit");
           steps = -1;
-          index++;
         },
       };
-      const { text } = await pipe(section, {
-        bad_words_ids: mask,
-        streamer,
-        language,
-        task: "transcribe",
-        do_sample: false,
-        num_beams: 1,
-        max_new_tokens: maxTokens,
-        no_repeat_ngram_size: 6,
-        chunk_length_s: 30,
-        stride_length_s: 5,
-        return_timestamps: seconds > 30,
-      });
-      // Transformers 3.8.1 _decode_asr has already merged the overlapping windows.
-      texts.push(validateTranscript(text, seconds, language));
+      async function recognize(careful) {
+        steps = -1;
+        const { text } = await pipe(section, {
+          bad_words_ids: mask,
+          streamer,
+          language,
+          task: "transcribe",
+          do_sample: false,
+          num_beams: 1,
+          max_new_tokens: maxTokens,
+          no_repeat_ngram_size: careful ? 3 : 6,
+          repetition_penalty: careful ? 1.15 : 1,
+          chunk_length_s: 30,
+          stride_length_s: 5,
+          return_timestamps: seconds > 30,
+        });
+        // Transformers 3.8.1 _decode_asr has already merged the overlapping windows.
+        return validateTranscript(text, seconds, language);
+      }
+      try {
+        texts.push(await recognize(false));
+      } catch (error) {
+        if (
+          !/repetition|repeated|generation limit|writing system|no usable speech/i.test(
+            error.message,
+          )
+        )
+          throw error;
+        send("progress", "Retrying unclear speech");
+        texts.push(await recognize(true));
+      }
+      index++;
     }
     send(
       "final",

@@ -2,10 +2,25 @@ import { useState } from "react";
 import { db } from "@/database/db";
 import { deleteProject } from "@/database/save";
 import { go, toast } from "./Notebook";
-import type { Project } from "@/database/schema";
-export default function Projects({ projects }: { projects: Project[] }) {
+import type { Project, Memo } from "@/database/schema";
+export default function Projects({
+  projects,
+  memos,
+}: {
+  projects: Project[];
+  memos: Memo[];
+}) {
   const [editing, set] = useState<Project>(),
     [saving, busy] = useState(false);
+  const stats = new Map<string, { count: number; last: number }>();
+  for (const m of memos) {
+    if (!m.projectId) continue;
+    const prev = stats.get(m.projectId);
+    stats.set(m.projectId, {
+      count: (prev?.count ?? 0) + 1,
+      last: Math.max(prev?.last ?? 0, m.updatedAt),
+    });
+  }
   return (
     <>
       <h1>Projects</h1>
@@ -110,6 +125,13 @@ export default function Projects({ projects }: { projects: Project[] }) {
               {p.name} ↗
             </button>
           </h3>
+          <small>
+            {stats.get(p.id)?.count ?? 0}{" "}
+            {stats.get(p.id)?.count === 1 ? "memo" : "memos"}
+            {stats.has(p.id) &&
+              " · Last active " +
+                new Date(stats.get(p.id)!.last).toLocaleDateString()}
+          </small>
           <p>{p.description}</p>
           <small>{p.keywords.join(" · ")}</small>
           <div>

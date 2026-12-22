@@ -1,3 +1,4 @@
+import { shiftRange, spliceBetween } from "../engines/anchors";
 import { db, atomic } from "./db";
 import { extract, classify, key } from "../engines/rules";
 import type { Memo } from "./schema";
@@ -56,15 +57,19 @@ export async function reanalyze(
   voice = false,
   signal?: AbortSignal,
   patch: Partial<Editable> = {},
+  expectedText?: string,
 ) {
   const { analyze } = await import("../engines/analysis");
   return atomic(async () => {
     const m = await db.memos.get(id);
     if (!m) throw Error("Memo missing");
+    if (expectedText !== undefined && m.transcript !== expectedText)
+      throw Error("Memo edited while transcribing");
     signal?.throwIfAborted();
     const { items, summary, title, topics } = analyze(text, m.createdAt);
     if (patch.projectId && !(await db.projects.get(patch.projectId)))
       throw Error("Project no longer exists");
+    await moveMarks(m, text);
     const old = await db.extractedItems.where({ memoId: id }).toArray();
     const keep = old.filter((i) => i.manual || i.completed || i.hidden);
     await db.extractedItems.bulkDelete(
@@ -122,12 +127,21 @@ type Editable = Pick<
   "title" | "transcript" | "projectId" | "tags" | "mood"
 >;
 export function editMemo(id: string, patch: Partial<Editable>) {
-  return db.transaction("rw", db.memos, db.projects, async () => {
-    if (patch.projectId && !(await db.projects.get(patch.projectId)))
-      throw Error("Project removed");
-    if (!(await db.memos.update(id, { ...patch, updatedAt: Date.now() })))
-      throw Error("Memo removed");
-  });
+  return db.transaction(
+    "rw",
+    db.memos,
+    db.projects,
+    db.extractedItems,
+    async () => {
+      const previous = await db.memos.get(id);
+      if (previous && patch.transcript !== undefined)
+        await moveMarks(previous, patch.transcript);
+      if (patch.projectId && !(await db.projects.get(patch.projectId)))
+        throw Error("Project removed");
+      if (!(await db.memos.update(id, { ...patch, updatedAt: Date.now() })))
+        throw Error("Memo removed");
+    },
+  );
 }
 export function deleteProject(id: string) {
   return db.transaction("rw", db.memos, db.projects, async () => {
@@ -136,5 +150,62 @@ export function deleteProject(id: string) {
       .equals(id)
       .modify({ projectId: null, updatedAt: Date.now() });
     await db.projects.delete(id);
+  });
+}
+
+async function moveMarks(m: Memo, text: string) {
+  if (m.transcript === text) return;
+  const splice = spliceBetween(m.transcript, text);
+  await db.extractedItems.where({ memoId: m.id }).modify((i) => {
+    if (i.sourceEnd <= i.sourceStart) return;
+    const range = shiftRange(
+      { start: i.sourceStart, end: i.sourceEnd },
+      splice,
+    );
+    i.sourceStart = range?.start ?? 0;
+    i.sourceEnd = range?.end ?? 0;
+    if (range) i.sourceText = text.slice(range.start, range.end);
+  });
+}
+export function markSelection(
+  memoId: string,
+  text: string,
+  start: number,
+  end: number,
+  type: import("./schema").Item["type"],
+) {
+  return atomic(async () => {
+    const memo = await db.memos.get(memoId);
+    const content = text.slice(start, end);
+    if (!content.trim() || memo?.transcript !== text)
+      throw Error("Save your selection first");
+    const now = Date.now();
+    const existing = await db.extractedItems
+      .where({ memoId })
+      .filter(
+        (i) => !i.hidden && i.sourceStart === start && i.sourceEnd === end,
+      )
+      .first();
+    if (existing)
+      return db.extractedItems.update(existing.id, {
+        type,
+        manual: true,
+        updatedAt: now,
+      });
+    await db.extractedItems.add({
+      id: uuid(),
+      memoId,
+      type,
+      content,
+      sourceText: content,
+      sourceStart: start,
+      sourceEnd: end,
+      manual: true,
+      hidden: false,
+      completed: false,
+      dueDate: "",
+      createdAt: now,
+      updatedAt: now,
+    });
   });
 }

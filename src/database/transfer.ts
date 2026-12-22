@@ -10,37 +10,37 @@ function download(name: string, data: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
 export function markdown(ms: Memo[], items: Item[]) {
-  download(
-    "Speakwell.md",
-    ms
-      .map((m) =>
-        [
-          "# " + m.title,
-          m.summary,
-          m.transcript,
-          "## Original",
-          m.originalTranscript,
-          ...items
-            .filter((i) => !i.hidden && i.memoId === m.id)
-            .map(
-              (i) =>
-                "- " +
-                i.type +
-                " " +
-                (i.completed ? "[x] " : "") +
-                i.content +
-                " " +
-                i.dueDate,
-            ),
-        ].join("\n\n"),
-      )
-      .join("\n\n---\n\n")
-      .replaceAll("<", "&lt;"),
-  );
+  download("Speakwell.md", formatMarkdown(ms, items));
+}
+export function formatMarkdown(ms: Memo[], items: Item[]) {
+  return ms
+    .map((m) =>
+      [
+        "# " + m.title,
+        m.summary,
+        m.transcript,
+        "## Original",
+        m.originalTranscript,
+        ...items
+          .filter((i) => !i.hidden && i.memoId === m.id)
+          .map(
+            (i) =>
+              "- " +
+              i.type +
+              " " +
+              (i.completed ? "[x] " : "") +
+              i.content +
+              " " +
+              i.dueDate,
+          ),
+      ].join("\n\n"),
+    )
+    .join("\n\n---\n\n")
+    .replaceAll("<", "&lt;");
 }
 export async function exportData(mode: string) {
   const data = await atomic(async () => ({
-    version: 1,
+    version: 2,
     memos: await db.memos.toArray(),
     items: await db.extractedItems.toArray(),
     projects: await db.projects.toArray(),

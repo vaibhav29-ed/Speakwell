@@ -79,6 +79,7 @@ export async function transcribe(
     active.set(id, job);
     try {
       signal.throwIfAborted();
+      const before = blob ? await db.memos.get(id) : undefined;
       let pcm: Float32Array | null = null;
       if (blob) {
         show("Decoding audio…");
@@ -89,10 +90,15 @@ export async function transcribe(
       let text: string;
       if (liveText !== undefined && pcm) {
         show("Validating…");
-        text = validateTranscript(liveText, pcm.length / rate, p.language);
+        try {
+          text = validateTranscript(liveText, pcm.length / rate, p.language);
+        } catch {
+          show("Live speech incomplete. Retrying locally…");
+          text = await infer({ job, pcm, p, show, signal });
+        }
       } else text = await infer({ job, pcm, p, show, signal });
       signal.throwIfAborted();
-      if (blob) await reanalyze(id, text, true, signal);
+      if (blob) await reanalyze(id, text, true, signal, {}, before?.transcript);
       show("Completed");
       return text;
     } catch (err) {
@@ -137,6 +143,8 @@ export function failureMessage(error: unknown) {
     )
   )
     return "Unreliable transcript rejected. Check the language in Settings and retry.";
+  if (/edited while transcribing/i.test(error.message))
+    return "Your edits were kept. Retry when you are finished editing.";
   if (/already transcribing/i.test(error.message))
     return "This memo is already being transcribed.";
   return "Local transcription failed. Check playback and retry with WebGPU off.";

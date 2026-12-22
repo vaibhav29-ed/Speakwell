@@ -1,5 +1,5 @@
 import { addDays, format } from "date-fns";
-import type { Project, Item, Memo } from "../database/schema";
+import type { Item, Memo, Project } from "../database/schema";
 export const day = (d: number | Date) => format(d, "yyyy-MM-dd");
 export const key = (s: string) =>
   s
@@ -7,22 +7,47 @@ export const key = (s: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-export function classify(text: string, projects: Project[]) {
-  const body = " " + key(text) + " ";
-  const scores = projects
-    .map((p) => ({
-      id: p.id,
-      score:
-        [...new Set(p.keywords.map(key).filter(Boolean))].reduce(
-          (s, k) => s + Math.min(3, body.split(" " + k + " ").length - 1),
-          0,
-        ) + (body.includes(" " + key(p.name) + " ") ? 3 : 0),
-    }))
-    .sort((a, b) => b.score - a.score);
-  return scores[0]?.score && scores[0].score !== scores[1]?.score
-    ? scores[0].id
-    : null;
+
+const escape = (term: string) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function mentions(text: string, term: string) {
+  const word = term.trim();
+  if (word.length < 2) return 0;
+  return (
+    text.match(
+      new RegExp(
+        `(?<![\\p{L}\\p{M}\\p{N}])${escape(word)}(?![\\p{L}\\p{M}\\p{N}])`,
+        "giu",
+      ),
+    ) ?? []
+  ).length;
 }
+
+export function projectScore(
+  text: string,
+  project: Pick<Project, "name" | "keywords">,
+) {
+  const named = Math.min(mentions(text, project.name), 3) * 3;
+  const keywords = project.keywords.reduce(
+    (sum, k) => sum + Math.min(mentions(text, k), 3) * 2,
+    0,
+  );
+  return named + keywords;
+}
+
+/** Files a memo under a project only when one clearly wins. A tie stays unfiled. */
+export function classify(
+  text: string,
+  projects: Pick<Project, "id" | "name" | "keywords">[],
+): string | null {
+  const ranked = projects
+    .map((p) => ({ id: p.id, score: projectScore(text, p) }))
+    .filter((p) => p.score > 0)
+    .sort((a, b) => b.score - a.score);
+  if (!ranked.length || ranked[1]?.score === ranked[0].score) return null;
+  return ranked[0].id;
+}
+
 const rules: [Item["type"], RegExp][] = [
   [
     "Idea",

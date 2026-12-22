@@ -29,6 +29,10 @@ class NotebookDB extends Dexie {
           }),
       );
     this.version(3).stores({ drafts: "id" });
+    this.version(4).stores({
+      recordings: "id,&memoId,createdAt",
+      extractedItems: "id,memoId,type,dueDate,[memoId+type],completedAt",
+    });
   }
 }
 export const db = new NotebookDB();

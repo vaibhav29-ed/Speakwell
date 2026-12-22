@@ -55,11 +55,10 @@ async function run(first) {
       await expect(p.locator(".task.done")).toHaveCount(1);
       await button("Weekly digest");
       await expect(p.getByText(/1 completed/)).toBeVisible();
-      await button("Search");
-      await p.getByPlaceholder("Search your notebook").fill("satellite");
-      await p.locator("mark").first().waitFor();
+      await button("Timeline");
+      await p.locator(".entry").first().waitFor();
       console.log(
-        "Network disabled. Memo, task, digest and search passed. Blocked requests",
+        "Network disabled. Memo, task, digest and timeline passed. Blocked requests",
         missed,
       );
     } else {

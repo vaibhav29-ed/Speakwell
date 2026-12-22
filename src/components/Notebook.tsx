@@ -6,7 +6,6 @@ import { create } from "zustand";
 import {
   AudioLines,
   Mic,
-  Search,
   CalendarDays,
   CheckSquare,
   Folder,
@@ -33,7 +32,6 @@ const links = [
   ["calendar", "Calendar", CalendarDays],
   ["todos", "To-dos", CheckSquare],
   ["projects", "Projects", Folder],
-  ["search", "Search", Search],
   ["digest", "Weekly digest", ChartColumn],
   ["settings", "Settings", Settings2],
 ] as const;
@@ -57,6 +55,14 @@ export function update(s: Settings) {
   return db.settings.put(s);
 }
 export default function Notebook() {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const query = matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => setDark(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
   const drawer = useRef<HTMLDialogElement>(null);
   const { path, notice, busy } = ui(),
     [closed, toggle] = useState(false),
@@ -85,9 +91,15 @@ export default function Notebook() {
         );
       }
       set(!navigator.onLine);
-      if (!ui.getState().busy)
-        ui.setState({ path: location.pathname.slice(5) });
-      else if (location.pathname.slice(5) !== ui.getState().path)
+      if (!ui.getState().busy) {
+        const path = location.pathname.slice(5);
+        const valid =
+          /^(timeline|calendar|todos|digest|settings|projects(\/[^/]+)?|memos\/[^/]+)?$/.test(
+            path,
+          );
+        if (!valid) history.replaceState(null, "", "/app");
+        ui.setState({ path: valid ? path : "" });
+      } else if (location.pathname.slice(5) !== ui.getState().path)
         history.pushState(null, "", "/app/" + ui.getState().path);
     }
     function error(e: PromiseRejectionEvent) {
@@ -137,6 +149,8 @@ export default function Notebook() {
     return (
       <div className="skeleton" role="status" aria-label="Opening notebook" />
     );
+  const theme =
+    prefs.theme === "system" ? (dark ? "dark" : "light") : prefs.theme;
   const active = path.startsWith("memos/") ? "timeline" : path.split("/")[0];
   const brand = (
     <strong>
@@ -164,7 +178,7 @@ export default function Notebook() {
     </button>
   ));
   return (
-    <div className={"shell " + prefs.theme + (closed ? " compact" : "")}>
+    <div className={"shell " + theme + (closed ? " compact" : "")}>
       <aside aria-label="Notebook">
         {brand}
         {buttons}
@@ -225,11 +239,11 @@ export default function Notebook() {
             onClick={() =>
               update({
                 ...prefs,
-                theme: prefs.theme === "dark" ? "light" : "dark",
+                theme: theme === "dark" ? "light" : "dark",
               })
             }
           >
-            {prefs.theme === "light" ? <Moon /> : <Sun />}
+            {theme === "light" ? <Moon /> : <Sun />}
           </button>
         </header>
         <article key={path} data-page={active || "capture"}>

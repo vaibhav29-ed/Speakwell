@@ -1,4 +1,20 @@
-# Transcription audit
+# Workspace speech verification
+
+The production Whisper worker ran locally in a disposable Chrome profile with downloaded ONNX weights. Each measurement uses a single public recording and one pass per model. The table reports word error rates after Unicode normalization, lowercasing and punctuation removal. A rejected result has no score. These samples do not establish general accuracy. Hindi transliterated into Latin script scores poorly against a Devanagari reference.
+
+| Public recording | Tiny Q8 | Base Q8 | Small Q8 |
+| --- | ---: | ---: | ---: |
+| [English, JFK, 11 seconds](https://github.com/ggml-org/whisper.cpp/blob/master/samples/jfk.wav) | 0% | 0% | 0% |
+| [Hindi, FLEURS dev 10003386135529782184.wav](https://huggingface.co/datasets/google/fleurs/tree/main/data/hi_in) | 100% | 100% | 50% |
+| [Hinglish, MUCS test 103085_w5Jyq3XMbb3WwiKQ_0000](https://huggingface.co/datasets/dianavdavidson/MUCS-Hinglish) | Repetition rejected | 84.2% | 52.6% |
+
+Small improved both Hindi-language samples and requires about 249 MB of Q8 weights. It remains optional. Base stays the default. Verify transcripts before relying on extracted details. A truncated Tiny decoder failed ONNX parsing before inference. A complete download resolved that load failure. A separate Tiny WebGPU pass on the English clip matched the reference (0% word error) with the FP32 encoder and Q4 decoder. The WebGPU path was not scored for Hindi or Hinglish. Provider fallback tests use simulated worker events.
+
+To repeat the measurement, place a UTF-8 reference transcript beside each WAV with the extra suffix .txt. Set SPEAKWELL_RUNS to 1, SPEAKWELL_WASM_ONLY to 1, and SPEAKWELL_MODEL to tiny, base or small. Set SPEAKWELL_MODELS to a directory with whisper-tiny, whisper-base and whisper-small folders matching the respective ONNX repository layouts. Run the probe command in TEST_REPORT.md. The script omits transcript text unless SPEAKWELL_SHOW_TEXT is 1. Keep all sample audio and weights outside version control.
+
+## Earlier audit
+
+### Transcription audit
 
 The audited project already contained a previous round of speech fixes. Its local path saves a Blob, calls decodeAudioData in a 16 kHz OfflineAudioContext, downmixes channels and checks signal quality before passing a transferable Float32Array to a module worker. MediaRecorder uses supported Opus WebM, MP4 or Ogg and collects nonempty chunks. Live recognition remains an explicit opt-in. Browser speech may use provider servers.
 

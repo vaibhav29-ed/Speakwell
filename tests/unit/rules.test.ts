@@ -46,6 +46,6 @@ it("aggregates weekly items", () =>
 it("validates version and structure", () => {
   const data = { version: 1, items: [], memos: [], projects: [], settings: [] };
   expect(backup.safeParse(data).success).toBe(true);
-  expect(backup.safeParse({ ...data, version: 2 }).success).toBe(false);
+  expect(backup.safeParse({ ...data, version: 3 }).success).toBe(false);
   expect(backup.safeParse({ ...data, memos: [{}] }).success).toBe(false);
 });

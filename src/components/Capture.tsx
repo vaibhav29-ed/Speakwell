@@ -1,3 +1,5 @@
+import { tracePath } from "@/engines/trace-path";
+import { Language, Mode } from "./Preferences";
 import { useState, useRef, useEffect } from "react";
 import { Mic, Upload, PenLine } from "lucide-react";
 import { go, toast, lock } from "./Notebook";
@@ -10,6 +12,8 @@ export const clock = (seconds: number) =>
     .map((x) => String(x).padStart(2, "0"))
     .join(":");
 export default function Capture({ prefs }: { prefs: Settings }) {
+  const discarded = useRef(false),
+    [drag, dragging] = useState(false);
   const [text, set] = useState(""),
     [writing, write] = useState(false),
     [status, show] = useState(""),
@@ -112,6 +116,7 @@ export default function Capture({ prefs }: { prefs: Settings }) {
       return toast(
         "Recording requires a supported browser and HTTPS. You can still upload audio.",
       );
+    discarded.current = false;
     session.current = true;
     const permission = new AbortController();
     request.current = permission;
@@ -141,7 +146,7 @@ export default function Capture({ prefs }: { prefs: Settings }) {
     }
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: { noiseSuppression: prefs.noise },
+        audio: { noiseSuppression: prefs.noise, echoCancellation: prefs.noise },
       });
       if (permission.signal.aborted) {
         release();
@@ -156,21 +161,32 @@ export default function Capture({ prefs }: { prefs: Settings }) {
         "audio/mp4",
         "audio/ogg;codecs=opus",
       ].find((t) => MediaRecorder.isTypeSupported(t));
-      const r = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const r = new MediaRecorder(stream, {
+        mimeType,
+        audioBitsPerSecond: 64000,
+      });
       rec.current = r;
       const samples = new Uint8Array(node.fftSize);
+      const levels = Array(100).fill(0);
+      let sampled = 0;
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)");
       function draw() {
         const now = performance.now();
         if (r.state === "recording") {
           tick(Math.floor((elapsed + (running ? now - last : 0)) / 1000));
-          node.getByteTimeDomainData(samples);
-          const c = canvas.current?.getContext("2d");
-          if (c) {
-            c.clearRect(0, 0, 600, 100);
-            c.fillStyle = getComputedStyle(c.canvas).color;
-            for (let i = 0; i < 150; i++) {
-              const h = Math.min(98, 2 + Math.abs(samples[i * 12] - 128) * 3);
-              c.fillRect(i * 4, 50 - h / 2, 2, h);
+          if (now - sampled >= (reduce.matches ? 250 : 50)) {
+            sampled = now;
+            node.getByteTimeDomainData(samples);
+            let sum = 0;
+            for (const v of samples) sum += ((v - 128) / 128) ** 2;
+            levels.shift();
+            levels.push(Math.min(1, Math.sqrt(sum / samples.length) * 7));
+            const c = canvas.current?.getContext("2d");
+            if (c) {
+              c.clearRect(0, 0, 600, 100);
+              c.strokeStyle = getComputedStyle(c.canvas).color;
+              c.lineWidth = 2;
+              c.stroke(new Path2D(tracePath(levels, 600, 96)));
             }
           }
         }
@@ -189,6 +205,12 @@ export default function Capture({ prefs }: { prefs: Settings }) {
         session.current = false;
         release();
         change("");
+        if (discarded.current) {
+          lock(false);
+          show("");
+          set("");
+          return;
+        }
         if (chunks.length)
           void save(
             final,
@@ -250,6 +272,18 @@ export default function Capture({ prefs }: { prefs: Settings }) {
       );
     }
   }
+  function upload(f?: File) {
+    if (!f || saving.current || session.current || writing || status) return;
+    if (
+      !/^audio\/(wav|x-wav|mp3|mpeg|ogg|mp4|x-m4a|aac|webm|flac)$/i.test(
+        f.type,
+      ) ||
+      !f.size ||
+      f.size > 100e6
+    )
+      return toast("Choose a supported audio file up to 100 MB");
+    void save("", f, 0, "Upload");
+  }
   return (
     <>
       <div className="headline">
@@ -262,7 +296,19 @@ export default function Capture({ prefs }: { prefs: Settings }) {
           })}
         </span>
       </div>
-      <section className={"capture " + state}>
+      <section
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!writing && !status && !state) dragging(true);
+        }}
+        onDragLeave={() => dragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          dragging(false);
+          upload(e.dataTransfer.files[0]);
+        }}
+        className={"capture " + state + (drag ? " dropping" : "")}
+      >
         {status ? (
           <>
             <p role="status" className="working">
@@ -298,6 +344,16 @@ export default function Capture({ prefs }: { prefs: Settings }) {
             </button>
             <button className="primary" onClick={() => stop.current()}>
               Stop & save
+            </button>
+            <button
+              onClick={() => {
+                if (confirm("Discard this recording?")) {
+                  discarded.current = true;
+                  stop.current();
+                }
+              }}
+            >
+              Discard
             </button>
           </>
         ) : writing ? (
@@ -360,16 +416,7 @@ export default function Capture({ prefs }: { prefs: Settings }) {
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   e.target.value = "";
-                  if (!f) return;
-                  if (
-                    !/^audio\/(wav|x-wav|mp3|mpeg|ogg|mp4|x-m4a|aac|webm|flac)$/i.test(
-                      f.type,
-                    ) ||
-                    !f.size ||
-                    f.size > 100e6
-                  )
-                    return toast("Choose a supported audio file up to 100 MB");
-                  void save("", f, 0, "Upload");
+                  upload(f);
                 }}
               />
               <button
@@ -382,13 +429,28 @@ export default function Capture({ prefs }: { prefs: Settings }) {
                 Write or paste
               </button>
             </div>
+            <div className="row capturePrefs">
+              <Mode s={prefs} />
+              {prefs.transcriptionMode !== "manual" && <Language s={prefs} />}
+            </div>
             <small className="mode">
-              {prefs.transcriptionMode === "live"
-                ? "Live speech may use provider servers. Uploads use local Whisper."
-                : prefs.transcriptionMode === "local"
-                  ? "Local Whisper · Model downloads on first use"
-                  : "Audio only"}
+              {drag
+                ? "Drop audio here"
+                : prefs.transcriptionMode === "live"
+                  ? "Live speech may use provider servers. Uploads use local Whisper."
+                  : prefs.transcriptionMode === "local"
+                    ? "Local Whisper " +
+                      prefs.modelPreference +
+                      " · Model downloads on first use"
+                    : "Audio only"}
             </small>
+            {prefs.language.startsWith("hi") &&
+              prefs.transcriptionMode === "local" &&
+              prefs.modelPreference !== "small" && (
+                <button onClick={() => go("settings")}>
+                  Try Small for Hindi and Hinglish
+                </button>
+              )}
           </>
         )}
       </section>

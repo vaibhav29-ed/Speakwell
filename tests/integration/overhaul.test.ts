@@ -7,15 +7,13 @@ import { readView } from "../../src/database/read";
 import { restore } from "../../src/database/transfer";
 it("upgrades v1 without dropping blobs or completion history", async () => {
   const legacy = new Dexie("Speakwell");
-  legacy
-    .version(1)
-    .stores({
-      memos: "id,createdAt,projectId",
-      projects: "id,name",
-      settings: "id",
-      extractedItems: "id,memoId,type",
-      recordings: "id,&memoId",
-    });
+  legacy.version(1).stores({
+    memos: "id,createdAt,projectId",
+    projects: "id,name",
+    settings: "id",
+    extractedItems: "id,memoId,type",
+    recordings: "id,&memoId",
+  });
   const id = crypto.randomUUID();
   await legacy
     .table("recordings")
@@ -25,7 +23,7 @@ it("upgrades v1 without dropping blobs or completion history", async () => {
     .add({ id, memoId: id, type: "To-do", completed: true });
   legacy.close();
   await db.open();
-  expect(db.verno).toBe(3);
+  expect(db.verno).toBe(4);
   expect(await (await db.recordings.get(id))?.audioBlob.text()).toBe("kept");
   expect(await db.extractedItems.get(id)).toMatchObject({
     completed: true,
@@ -82,4 +80,31 @@ it("rejects a duplicate backup before replacing anything", async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("moves marks with edits, retaining manual notes on reanalysis", async () => {
+  const { markSelection, reanalyze } = await import("../../src/database/save");
+  const text = "A bright blue sky.";
+  const id = await capture(text);
+  await markSelection(id, text, 2, 8, "Highlight");
+  const edited = "Today: " + text;
+  await editMemo(id, { transcript: edited });
+  await reanalyze(id, edited);
+  const mark = await db.extractedItems
+    .where({ memoId: id })
+    .filter((i) => i.manual)
+    .first();
+  expect(mark).toMatchObject({
+    sourceStart: 9,
+    sourceEnd: 15,
+    sourceText: "bright",
+    type: "Highlight",
+  });
+  await editMemo(id, { transcript: "Today: A blue sky." });
+  expect(await db.extractedItems.get(mark!.id)).toMatchObject({
+    sourceStart: 0,
+    sourceEnd: 0,
+    content: "bright",
+  });
+  expect((await db.memos.get(id))?.originalTranscript).toBe(text);
 });

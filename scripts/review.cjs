@@ -116,7 +116,6 @@ async function run() {
       "Calendar",
       "To-dos",
       "Projects",
-      "Search",
       "Weekly digest",
       "Settings",
     ]) {

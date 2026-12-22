@@ -1,5 +1,15 @@
 # Verification log
 
+## Workspace integration, December 22, 2026
+
+- All 40 unit and integration tests passed, including the Dexie 4 upgrade, original audio preservation and shifting transcript anchors. Backup format 2 accepts version 1 imports. TypeScript, lint, the production build and encoded offline manifest checks passed.
+- All 13 Playwright tests passed against the production server with disposable Chrome profiles. Coverage includes recording with a simulated microphone, pause, resume, discard, playback, upload and drop, editing and marking, backup restore, projects and task filters, calendar and digest navigation, system appearance, mobile navigation, and failed transcription recovery. Browser-provider live dictation was not exercised.
+- The offline reload and a cold offline boot in a second Chrome process both opened a saved memo. Separately, the warm offline fixture check completed memo, task, digest and timeline operations without requests, then restored the task after restart.
+- The layout review found no page errors or horizontal overflow at 360, 390, 768, 1024, 1440 and 1920 pixels. Transcript edits survived navigation.
+- [Speech measurements](TRANSCRIPTION_DEBUG_REPORT.md) cover public English, Hindi and Hinglish samples. Structural validation does not establish recognition accuracy.
+
+## Earlier workspace baseline
+
 - npm test passed all 33 tests in seven files. Unit tests cover signal and text validation, duplicates, cancellation, timeout and provider simulation, live recognition indices, dates, extraction, search and digest. Integration tests use fake-indexeddb for migration, audio, recovery, edits, project removal, drafts, scoped queries and invalid imports. Two Vitest workers avoid contention when loading the NLP module.
 - npm run check, npm run lint and npm run build passed. Workbox returned an empty warnings list and the encoded catch-all route check passed. Vitest reports a future config loader warning. The Playwright runner logged a NO_COLOR environment warning.
 - Production Playwright passed six workflows. The regular localhost web server was unreachable in the sandbox. The IN_PROCESS configuration loads actual app HTML rendered by Next and actual compiled chunks through Playwright routes. This configuration skips one cold service worker test. The interactive UI, Dexie and browser APIs run inside Chromium. Recording uses Chromium's simulated microphone.
@@ -21,6 +31,6 @@ node scripts/review.cjs after
 Remove-Item Env:IN_PROCESS
 ```
 
-Run node scripts/probe.mjs en=english.wav hi=hindi.wav hi=hinglish.wav with local files in a model-enabled environment. Check against known transcripts manually. The probe reports quality checks and does not compute word error rates.
+Run node scripts/probe.mjs en=english.wav hi=hindi.wav hi=hinglish.wav with local files in a model-enabled environment. Check against known transcripts manually. The probe computes word error rates if a matching .wav.txt reference is present. See [the speech report](TRANSCRIPTION_DEBUG_REPORT.md) for fixture results.
 ## Speech follow-up
 The current suite passed 39 tests across seven files. Six browser workflows passed in process and one cold offline test was skipped. TypeScript, lint and production build passed. See TRANSCRIPTION_DEBUG_REPORT.md for unresolved real-speech acceptance and provider evidence.

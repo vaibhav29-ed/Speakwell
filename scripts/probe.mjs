@@ -43,7 +43,7 @@ try {
   if (weights) {
     await page.route("https://huggingface.co/**", (route) => {
       const m = new URL(route.request().url()).pathname.match(
-        /^\/onnx-community\/(whisper-(?:base|tiny))\/resolve\/main\/((?:onnx\/)?[a-zA-Z0-9_-]+\.(?:json|onnx))$/,
+        /^\/onnx-community\/(whisper-(?:base|tiny|small))\/resolve\/main\/((?:onnx\/)?[a-zA-Z0-9_-]+\.(?:json|onnx))$/,
       );
       if (!m) return route.abort();
       const path = pathLib.join(weights, m[1], m[2]);
@@ -60,6 +60,45 @@ try {
     });
   }
   await page.goto("http://localhost/");
+  if (weights && process.env.SPEAKWELL_MODEL) {
+    const model = process.env.SPEAKWELL_MODEL;
+    if (!["tiny", "base", "small"].includes(model))
+      throw Error("Unknown model");
+    // Large ONNX files exceed the browser debugging transport limit in a single response.
+    for (const file of [
+      "encoder_model_quantized.onnx",
+      "decoder_model_merged_quantized.onnx",
+      ...(process.env.SPEAKWELL_WASM_ONLY
+        ? []
+        : ["encoder_model.onnx", "decoder_model_merged_q4.onnx"]),
+    ]) {
+      const local = pathLib.join(weights, "whisper-" + model, "onnx", file);
+      if (!fs.existsSync(local) || fs.statSync(local).size < 60000000) continue;
+      const data = fs.readFileSync(local);
+      await page.evaluate(() => {
+        window.parts = [];
+      });
+      for (let start = 0; start < data.length; start += 2 ** 21)
+        await page.evaluate(
+          (b64) => window.parts.push(Uint8Array.fromBase64(b64)),
+          data.subarray(start, start + 2 ** 21).toString("base64"),
+        );
+      await page.evaluate(
+        async ({ file, model }) => {
+          const cache = await caches.open("transformers-cache");
+          await cache.put(
+            "https://huggingface.co/onnx-community/whisper-" +
+              model +
+              "/resolve/main/onnx/" +
+              file,
+            new Response(new Blob(window.parts)),
+          );
+          delete window.parts;
+        },
+        { file, model },
+      );
+    }
+  }
   const probe = await page.evaluate(async () => {
     const { decode } = await import("/decode");
     const signal = new AbortController().signal;
@@ -130,17 +169,22 @@ try {
         ? fs.readFileSync(path.slice(language.length + 1) + ".txt", "utf8")
         : null;
     for (let run = 1; run <= runs; run++)
-      for (const model of ["tiny", "base"])
-        for (const device of ["webgpu", "wasm"]) {
+      for (const model of process.env.SPEAKWELL_MODEL
+        ? [process.env.SPEAKWELL_MODEL]
+        : ["tiny", "base"])
+        for (const device of process.env.SPEAKWELL_WASM_ONLY
+          ? ["wasm"]
+          : ["webgpu", "wasm"]) {
           const result = await page.evaluate(
-            async ({ device, language, model, reference }) => {
+            async ({ device, language, model, reference, showText }) => {
               const { validateTranscript } = await import("/quality");
               return new Promise((resolve) => {
                 const worker = new Worker("/model-worker.js", {
                     type: "module",
                   }),
                   job = crypto.randomUUID();
-                let stage = "boot",
+                let transcript = "",
+                  stage = "boot",
                   wer = null;
                 const start = performance.now();
                 const timer = setTimeout(() => end("timeout"), 180000);
@@ -152,6 +196,7 @@ try {
                     status,
                     ms: Math.round(performance.now() - start),
                     wer,
+                    ...(showText ? { transcript } : {}),
                   });
                 }
                 worker.onerror = (e) => end(e.message || "worker error");
@@ -166,6 +211,7 @@ try {
                         language,
                       );
                       if (reference) {
+                        transcript = data.detail;
                         const words = (t) =>
                           t
                             .toLowerCase()
@@ -208,7 +254,13 @@ try {
                 });
               });
             },
-            { device, language, model, reference },
+            {
+              device,
+              language,
+              model,
+              reference,
+              showText: process.env.SPEAKWELL_SHOW_TEXT === "1",
+            },
           );
           console.log({ run, device, language, model, ...result });
           if (result.status !== "validated") failures++;
